@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Chia tiền 3 ví"
+description = "Ứng dụng web tiếng Việt giúp chia tiền mặt theo từng mệnh giá vào các ví Tiết kiệm, Nhu cầu và Chi tiêu, quản lý ống heo cùng lịch sử ngay trên thiết bị."
+version = "1.0.0"
+id = "artifacts/chia-tien-3-vi"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18725
+
+[services.development]
+run = "pnpm --filter @workspace/chia-tien-3-vi run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/chia-tien-3-vi", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/chia-tien-3-vi/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18725"
+BASE_PATH = "/"
