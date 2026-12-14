@@ -205,7 +205,7 @@ function AppScreen() {
 
   const runSplit = () => {
     if (currentTotal <= 0) return;
-    setDistribution(splitCash(counts));
+    setDistribution(splitCash(counts, saved.spendingLimits));
   };
 
   const resetCurrent = () => {
@@ -560,12 +560,6 @@ function AppScreen() {
                   100,
                   Math.max(0, wallet.actualPercent),
                 );
-                const limit =
-                  wallet.id === 'needs' || wallet.id === 'spending'
-                    ? saved.spendingLimits[wallet.id]
-                    : null;
-                const overLimit =
-                  limit !== null && wallet.total > limit ? wallet.total - limit : 0;
                 return (
                   <article
                     className="wallet-card"
@@ -621,14 +615,6 @@ function AppScreen() {
                         <span>Chưa có tờ tiền phù hợp</span>
                       )}
                     </div>
-                    {overLimit > 0 && (
-                      <div
-                        className="limit-warning"
-                        data-testid={`text-limit-warning-${wallet.id}`}
-                      >
-                        Vượt hạn mức {formatMoney(overLimit)}
-                      </div>
-                    )}
                     <p className="wallet-explainer">{info.explanation}</p>
                   </article>
                 );
@@ -679,9 +665,10 @@ function AppScreen() {
           </summary>
           <SpendingLimitSettings
             limits={saved.spendingLimits}
-            onChange={(spendingLimits) =>
-              setSaved((old) => ({ ...old, spendingLimits }))
-            }
+            onChange={(spendingLimits) => {
+              setSaved((old) => ({ ...old, spendingLimits }));
+              setDistribution(null);
+            }}
           />
         </details>
 

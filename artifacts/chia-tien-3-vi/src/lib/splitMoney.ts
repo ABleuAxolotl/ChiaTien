@@ -220,7 +220,295 @@ function topUpWallet(
   };
 }
 
-export function splitCash(input: CashCounts): Distribution {
+export interface WalletLimit {
+  min: number | null;
+  max: number | null;
+}
+
+export interface SpendingLimits {
+  needs: WalletLimit;
+  spending: WalletLimit;
+}
+
+export function emptySpendingLimits(): SpendingLimits {
+  return {
+    needs: { min: null, max: null },
+    spending: { min: null, max: null },
+  };
+}
+
+// Tờ nhỏ nhất mà mỗi ví được nhận. Tiền lẻ (5k, 2k, 1k) luôn ở Chi tiêu.
+const MIN_BILL: Record<WalletId, number> = {
+  savings: 50_000,
+  needs: 10_000,
+  spending: 0,
+};
+const WALLET_LABELS: Record<WalletId, string> = {
+  savings: "Tiết kiệm",
+  needs: "Nhu cầu",
+  spending: "Chi tiêu",
+};
+
+type Allocation = Record<WalletId, CashCounts>;
+interface LimitMove {
+  from: WalletId;
+  to: WalletId;
+  denomination: Denomination;
+  reason: string;
+}
+
+function cleanLimitAmount(value: unknown): number | null {
+  const amount = Number(value);
+  return Number.isFinite(amount) && Math.floor(amount) > 0
+    ? Math.floor(amount)
+    : null;
+}
+
+function describeMoves(moves: LimitMove[]): string[] {
+  const groups = new Map<
+    string,
+    { move: LimitMove; counts: Map<Denomination, number> }
+  >();
+  for (const move of moves) {
+    const key = `${move.reason}|${move.from}|${move.to}`;
+    const group = groups.get(key) ?? { move, counts: new Map() };
+    group.counts.set(
+      move.denomination,
+      (group.counts.get(move.denomination) ?? 0) + 1,
+    );
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ move, counts }) => {
+    const bills = [...counts.entries()]
+      .sort((left, right) => right[0] - left[0])
+      .map(([denomination, count]) => `${count} tờ ${formatDenomination(denomination)}`)
+      .join(", ");
+    return `${move.reason}: ${WALLET_LABELS[move.from]} chuyển ${bills} sang ${WALLET_LABELS[move.to]}.`;
+  });
+}
+
+interface LimitResult {
+  allocation: Allocation;
+  moves: LimitMove[];
+  notes: string[];
+  score: number;
+}
+
+function runLimits(
+  start: Allocation,
+  limits: SpendingLimits | undefined,
+  relaxed: boolean,
+): LimitResult {
+  const notes: string[] = [];
+  const moves: LimitMove[] = [];
+  const alloc: Allocation = {
+    savings: { ...start.savings },
+    needs: { ...start.needs },
+    spending: { ...start.spending },
+  };
+
+  const sanitize = (
+    wallet: "needs" | "spending",
+    raw: WalletLimit | undefined,
+  ): WalletLimit => {
+    const min = cleanLimitAmount(raw?.min);
+    const max = cleanLimitAmount(raw?.max);
+    if (min !== null && max !== null && min > max) {
+      notes.push(
+        `Giới hạn ${WALLET_LABELS[wallet]} không hợp lệ (tối thiểu lớn hơn tối đa) nên được bỏ qua.`,
+      );
+      return { min: null, max: null };
+    }
+    return { min, max };
+  };
+  const needsLimit = sanitize("needs", limits?.needs);
+  const spendingLimit = sanitize("spending", limits?.spending);
+
+  // Chưa đặt tối thiểu cho Chi tiêu: tự giữ tối thiểu mềm 50k (chỉ lấy từ Nhu cầu).
+  const softSpendingMin =
+    spendingLimit.min === null &&
+    (spendingLimit.max === null || spendingLimit.max >= UNIT);
+  const spendingMin = spendingLimit.min ?? (softSpendingMin ? UNIT : null);
+
+  const totalOf = (wallet: WalletId) => totalFor(alloc[wallet]);
+  const maxOf = (wallet: WalletId): number | null =>
+    wallet === "needs"
+      ? needsLimit.max
+      : wallet === "spending"
+        ? spendingLimit.max
+        : null;
+  const minOf = (wallet: WalletId): number | null =>
+    wallet === "needs"
+      ? needsLimit.min
+      : wallet === "spending"
+        ? spendingMin
+        : null;
+  const canHold = (wallet: WalletId, denomination: number) =>
+    denomination >= MIN_BILL[wallet];
+  const hasRoom = (wallet: WalletId, denomination: number) => {
+    const max = maxOf(wallet);
+    return max === null || totalOf(wallet) + denomination <= max;
+  };
+  const billsOf = (wallet: WalletId): Denomination[] =>
+    DENOMINATIONS.filter((denomination) => alloc[wallet][denomination] > 0);
+  const move = (
+    from: WalletId,
+    to: WalletId,
+    denomination: Denomination,
+    reason: string,
+  ) => {
+    alloc[from][denomination] -= 1;
+    alloc[to][denomination] += 1;
+    moves.push({ from, to, denomination, reason });
+  };
+
+  // Ví vượt mức tối đa: chuyển bớt tờ sang ví khác (ưu tiên từ trái sang phải).
+  const shed = (from: WalletId, destinations: WalletId[], reason: string) => {
+    const max = maxOf(from);
+    if (max === null) return false;
+    let changed = false;
+    for (;;) {
+      const excess = totalOf(from) - max;
+      if (excess <= 0) break;
+      const floor = relaxed ? 0 : (minOf(from) ?? 0);
+      const options = billsOf(from)
+        .map((denomination) => ({
+          denomination,
+          to: destinations.find(
+            (wallet) =>
+              canHold(wallet, denomination) && hasRoom(wallet, denomination),
+          ),
+        }))
+        .filter(
+          (option): option is { denomination: Denomination; to: WalletId } =>
+            option.to !== undefined &&
+            totalOf(from) - option.denomination >= floor,
+        );
+      if (options.length === 0) break;
+      const chosen =
+        options.find((option) => option.denomination <= excess) ??
+        options[options.length - 1];
+      move(from, chosen.to, chosen.denomination, reason);
+      changed = true;
+    }
+    return changed;
+  };
+
+  // Ví chưa đủ mức tối thiểu: lấy thêm tờ từ các ví cho phép.
+  const pull = (to: WalletId, donors: WalletId[], reason: string) => {
+    const min = minOf(to);
+    if (min === null) return false;
+    let changed = false;
+    for (;;) {
+      const deficit = min - totalOf(to);
+      if (deficit <= 0) break;
+      const options: Array<{
+        denomination: Denomination;
+        from: WalletId;
+        order: number;
+      }> = [];
+      donors.forEach((from, order) => {
+        for (const denomination of billsOf(from)) {
+          if (!canHold(to, denomination) || !hasRoom(to, denomination)) continue;
+          if (totalOf(from) - denomination < (minOf(from) ?? 0)) continue;
+          options.push({ denomination, from, order });
+        }
+      });
+      if (options.length === 0) break;
+      const covering = options.filter((option) => option.denomination >= deficit);
+      const chosen = covering.length
+        ? covering.reduce((best, option) =>
+            option.denomination < best.denomination ||
+            (option.denomination === best.denomination && option.order < best.order)
+              ? option
+              : best,
+          )
+        : options.reduce((best, option) =>
+            option.denomination > best.denomination ||
+            (option.denomination === best.denomination && option.order < best.order)
+              ? option
+              : best,
+          );
+      move(chosen.from, to, chosen.denomination, reason);
+      changed = true;
+    }
+    return changed;
+  };
+
+  const spendingMaxReason =
+    spendingLimit.max !== null
+      ? `Chi tiêu vượt mức tối đa ${formatMoney(spendingLimit.max)}`
+      : "";
+  const needsMaxReason =
+    needsLimit.max !== null
+      ? `Nhu cầu vượt mức tối đa ${formatMoney(needsLimit.max)}`
+      : "";
+  const spendingMinReason =
+    spendingLimit.min !== null
+      ? `Chi tiêu chưa đạt mức tối thiểu ${formatMoney(spendingLimit.min)}`
+      : `Chi tiêu dưới ${formatMoney(UNIT)}`;
+  const needsMinReason =
+    needsLimit.min !== null
+      ? `Nhu cầu chưa đạt mức tối thiểu ${formatMoney(needsLimit.min)}`
+      : "";
+  const spendingDonors: WalletId[] =
+    spendingLimit.min !== null ? ["needs", "savings"] : ["needs"];
+
+  for (let round = 0; round < 8; round += 1) {
+    let changed = false;
+    if (shed("spending", ["savings", "needs"], spendingMaxReason)) changed = true;
+    if (shed("needs", ["savings", "spending"], needsMaxReason)) changed = true;
+    if (pull("spending", spendingDonors, spendingMinReason)) changed = true;
+    if (pull("needs", ["spending", "savings"], needsMinReason)) changed = true;
+    if (!changed) break;
+  }
+
+  notes.push(...describeMoves(moves));
+
+  const unresolved: Array<{ wallet: "needs" | "spending"; min: number | null; max: number | null }> = [
+    { wallet: "needs", min: needsLimit.min, max: needsLimit.max },
+    { wallet: "spending", min: spendingLimit.min, max: spendingLimit.max },
+  ];
+  for (const { wallet, min, max } of unresolved) {
+    const total = totalOf(wallet);
+    if (max !== null && total > max) {
+      notes.push(
+        `${WALLET_LABELS[wallet]} vẫn vượt mức tối đa ${formatMoney(max)} vì không còn tờ phù hợp để chuyển đi (Tiết kiệm nhận từ 50k, Nhu cầu nhận từ 10k, tiền lẻ dưới 10k luôn ở Chi tiêu).`,
+      );
+    }
+    if (min !== null && total < min) {
+      notes.push(
+        `${WALLET_LABELS[wallet]} chưa đạt mức tối thiểu ${formatMoney(min)} vì không còn tờ phù hợp để chuyển sang.`,
+      );
+    }
+  }
+
+  const violation = (total: number, min: number | null, max: number | null) =>
+    (max !== null && total > max ? total - max : 0) +
+    (min !== null && total < min ? min - total : 0);
+  const score =
+    violation(totalOf("needs"), needsLimit.min, needsLimit.max) +
+    violation(totalOf("spending"), spendingLimit.min, spendingLimit.max);
+
+  return { allocation: alloc, moves, notes, score };
+}
+
+// Thử cách chặt trước; nếu còn vi phạm giới hạn thì thử cách linh hoạt hơn
+// (cho phép hạ tạm ví xuống dưới mức tối thiểu để lấy tờ nhỏ hơn bù lại).
+function applyLimits(
+  start: Allocation,
+  limits: SpendingLimits | undefined,
+): LimitResult {
+  const strict = runLimits(start, limits, false);
+  if (strict.score === 0) return strict;
+  const relaxed = runLimits(start, limits, true);
+  return relaxed.score < strict.score ? relaxed : strict;
+}
+
+export function splitCash(
+  input: CashCounts,
+  limits: SpendingLimits = emptySpendingLimits(),
+): Distribution {
   const counts = cleanCounts(input);
   const total = totalFor(counts);
   const targets = {
@@ -234,25 +522,23 @@ export function splitCash(input: CashCounts): Distribution {
   // Ưu tiên từ trái sang phải: Tiết kiệm trước, rồi Nhu cầu.
   let pool = subtractCounts(subtractCounts(counts, chosen.savings), chosen.needs);
   const savingsTop = topUpWallet(chosen.savings, pool, targets.savings);
-  const savings = savingsTop.wallet;
   pool = savingsTop.pool;
   const needsTop = topUpWallet(chosen.needs, pool, targets.needs);
-  let needs = needsTop.wallet;
   pool = needsTop.pool;
-  let spending = pool;
 
-  // Chi tiêu dưới 50k: chuyển 1 tờ nhỏ nhất của Nhu cầu sang Chi tiêu.
-  let movedToSpending: Denomination | null = null;
-  if (total > 0 && totalFor(spending) < UNIT) {
-    const bill = [...HIGH_DENOMINATIONS]
-      .reverse()
-      .find((denomination) => needs[denomination] > 0);
-    if (bill) {
-      needs = { ...needs, [bill]: needs[bill] - 1 };
-      spending = { ...spending, [bill]: spending[bill] + 1 };
-      movedToSpending = bill;
-    }
-  }
+  const beforeLimits: Allocation = {
+    savings: savingsTop.wallet,
+    needs: needsTop.wallet,
+    spending: pool,
+  };
+  const limited: LimitResult =
+    total > 0
+      ? applyLimits(beforeLimits, limits)
+      : { allocation: beforeLimits, moves: [], notes: [], score: 0 };
+  const { savings, needs, spending } = limited.allocation;
+  const touched = (wallet: WalletId) =>
+    limited.moves.some((item) => item.from === wallet || item.to === wallet);
+
   const walletSpecs: Array<{
     id: WalletId;
     targetPercent: number;
@@ -289,29 +575,32 @@ export function splitCash(input: CashCounts): Distribution {
   const afterSavings = subtractCounts(counts, savings);
   const afterNeeds = subtractCounts(afterSavings, needs);
   const notes = [
-    createShortfallNote("Tiết kiệm", savingsWallet, afterSavings),
-    movedToSpending
+    touched("savings")
+      ? null
+      : createShortfallNote("Tiết kiệm", savingsWallet, afterSavings),
+    touched("needs")
       ? null
       : createShortfallNote("Nhu cầu", needsWallet, afterNeeds),
   ].filter((note): note is string => note !== null);
 
-  if (savingsTop.added) {
+  if (savingsTop.added && !touched("savings")) {
     notes.push(
       `Tiết kiệm nhận thêm tờ ${formatDenomination(savingsTop.added)} (ưu tiên từ trái sang phải) nên cao hơn mục tiêu.`,
     );
   }
-  if (movedToSpending) {
-    notes.push(
-      `Chi tiêu dưới ${formatMoney(UNIT)} nên Nhu cầu chuyển sang 1 tờ ${formatDenomination(movedToSpending)}.`,
-    );
-  } else if (needsTop.added) {
+  if (needsTop.added && !touched("needs")) {
     notes.push(
       `Nhu cầu nhận thêm tờ ${formatDenomination(needsTop.added)} (ưu tiên từ trái sang phải) nên cao hơn mục tiêu.`,
     );
   }
+  notes.push(...limited.notes);
 
   const spendingWallet = wallets.find((wallet) => wallet.id === "spending")!;
-  if (total > 0 && spendingWallet.actualPercent > 15) {
+  if (
+    total > 0 &&
+    spendingWallet.actualPercent > 15 &&
+    cleanLimitAmount(limits?.spending?.max) === null
+  ) {
     notes.push(
       "Chi tiêu nhận toàn bộ tờ còn lại, nên tỷ lệ thực tế cao hơn mức 15%.",
     );

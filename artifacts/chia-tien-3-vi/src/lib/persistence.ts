@@ -1,10 +1,15 @@
 import {
   DENOMINATIONS,
   emptyCashCounts,
+  emptySpendingLimits,
   type CashCounts,
+  type SpendingLimits,
   type WalletId,
+  type WalletLimit,
   type WalletResult,
 } from '@/lib/splitMoney';
+
+export type { SpendingLimits, WalletLimit };
 
 export const STORAGE_KEY = 'chia-tien-3-vi-state-v1';
 export const BACKUP_VERSION = 1;
@@ -13,11 +18,6 @@ export interface SavingsGoal {
   name: string;
   amount: number;
   dueDate: string | null;
-}
-
-export interface SpendingLimits {
-  needs: number | null;
-  spending: number | null;
 }
 
 export interface HistoryEntry {
@@ -178,17 +178,27 @@ function normalizeSavingsGoal(value: unknown): SavingsGoal | null {
   return { name, amount: Math.floor(amount), dueDate };
 }
 
+function normalizeLimitAmount(amount: unknown): number | null {
+  const parsed = Number(amount);
+  return Number.isFinite(parsed) && Math.floor(parsed) > 0
+    ? Math.floor(parsed)
+    : null;
+}
+
+function normalizeWalletLimit(value: unknown): WalletLimit {
+  // Dữ liệu cũ chỉ lưu một con số (mức tối đa dùng để cảnh báo).
+  if (!isRecord(value)) return { min: null, max: normalizeLimitAmount(value) };
+  return {
+    min: normalizeLimitAmount(value.min),
+    max: normalizeLimitAmount(value.max),
+  };
+}
+
 function normalizeSpendingLimits(value: unknown): SpendingLimits {
   const source = isRecord(value) ? value : {};
-  const normalizeLimit = (amount: unknown) => {
-    const parsed = Number(amount);
-    return Number.isFinite(parsed) && Math.floor(parsed) > 0
-      ? Math.floor(parsed)
-      : null;
-  };
   return {
-    needs: normalizeLimit(source.needs),
-    spending: normalizeLimit(source.spending),
+    needs: normalizeWalletLimit(source.needs),
+    spending: normalizeWalletLimit(source.spending),
   };
 }
 
@@ -209,7 +219,7 @@ export function emptyAppData(): AppData {
     piggyBank: emptyCashCounts(),
     history: [],
     savingsGoal: null,
-    spendingLimits: { needs: null, spending: null },
+    spendingLimits: emptySpendingLimits(),
     currentCounts: emptyCashCounts(),
   };
 }
