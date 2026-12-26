@@ -1,0 +1,9 @@
+CHIA TIỀN 3 VÍ
+
+Cách dùng: giải nén, mở index.html bằng trình duyệt (Chrome, Edge).
+Bản này lưu dữ liệu riêng trên từng trình duyệt, KHÔNG đồng bộ và KHÔNG có đăng nhập.
+Đồng bộ và đăng nhập chỉ hoạt động ở bản trên claude.ai.
+Chuyển dữ liệu: dùng mục "Sao lưu và khôi phục".
+
+Thư mục ma-nguon: mã nguồn để chỉnh sửa. index.html được ghép từ
+head.html + lib.js (đóng gói từ e.ts bằng esbuild) + ui.js.
