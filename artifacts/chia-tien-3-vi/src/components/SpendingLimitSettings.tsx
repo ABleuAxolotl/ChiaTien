@@ -1,3 +1,4 @@
+import { onlyDigits, withDots } from '@/lib/digits';
 import { useEffect, useState } from 'react';
 import { Wallet } from 'lucide-react';
 import type { SpendingLimits, WalletLimit } from '@/lib/persistence';
@@ -58,10 +59,10 @@ export function SpendingLimitSettings({ limits, onChange }: SpendingLimitSetting
     return <div className="limit-box" key={key}>
       <div className="limit-top"><span>{label}</span><Wallet size={17} aria-hidden="true" /></div>
       <label className="feature-label">Tối thiểu mỗi lần chia (đồng)
-        <input className="feature-input" type="number" min="1" step="1" inputMode="numeric" disabled={!isEnabled} value={values[key].min} placeholder="Không giới hạn" onChange={(event) => update(key, 'min', event.target.value)} aria-label={`Tối thiểu ${label} mỗi lần chia`} data-testid={`input-limit-min-${key}`} />
+        <input className="feature-input" type="text" inputMode="numeric" disabled={!isEnabled} value={withDots(values[key].min)} placeholder="Không giới hạn" onChange={(event) => update(key, 'min', onlyDigits(event.target.value))} aria-label={`Tối thiểu ${label} mỗi lần chia`} data-testid={`input-limit-min-${key}`} />
       </label>
       <label className="feature-label">Tối đa mỗi lần chia (đồng)
-        <input className="feature-input" type="number" min="1" step="1" inputMode="numeric" disabled={!isEnabled} value={values[key].max} placeholder="Không giới hạn" onChange={(event) => update(key, 'max', event.target.value)} aria-label={`Tối đa ${label} mỗi lần chia`} data-testid={`input-limit-max-${key}`} />
+        <input className="feature-input" type="text" inputMode="numeric" disabled={!isEnabled} value={withDots(values[key].max)} placeholder="Không giới hạn" onChange={(event) => update(key, 'max', onlyDigits(event.target.value))} aria-label={`Tối đa ${label} mỗi lần chia`} data-testid={`input-limit-max-${key}`} />
       </label>
       {invalid && <div className="limit-warning" data-testid={`text-limit-invalid-${key}`}>Tối thiểu đang lớn hơn tối đa nên giới hạn này sẽ được bỏ qua.</div>}
       <label className="limit-switch"><input type="checkbox" checked={isEnabled} onChange={(event) => toggle(key, event.target.checked)} data-testid={`toggle-limit-${key}`} /> Bật giới hạn nhận tiền</label>

@@ -1,3 +1,4 @@
+import { onlyDigits, withDots } from '@/lib/digits';
 import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import type { SavingsGoal } from '@/lib/persistence';
@@ -38,7 +39,7 @@ export function SavingsGoalDialog({ open, goal, onSave, onClose }: SavingsGoalDi
         <div className="feature-dialog-head"><div><h2 id="goal-dialog-title">{goal ? 'Sửa mục tiêu' : 'Tạo mục tiêu tiết kiệm'}</h2><p>Một đích đến rõ ràng giúp bạn thấy tiến bộ mỗi ngày.</p></div><button className="feature-button" aria-label="Đóng" onClick={onClose} data-testid="button-close-goal-dialog"><X size={17} /></button></div>
         <form onSubmit={submit} className="goal-form">
           <label className="feature-label">Tên mục tiêu<input className="feature-input" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} autoFocus data-testid="input-goal-name" /></label>
-          <label className="feature-label">Số tiền cần có (đồng)<input className="feature-input" type="number" min="1" step="1" inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} data-testid="input-goal-amount" /></label>
+          <label className="feature-label">Số tiền cần có (đồng)<input className="feature-input" type="text" inputMode="numeric" value={withDots(amount)} onChange={(event) => setAmount(onlyDigits(event.target.value))} data-testid="input-goal-amount" /></label>
           <label className="feature-label">Ngày mong muốn đạt được <span className="feature-muted" style={{ fontWeight: 400 }}>(không bắt buộc)</span><input className="feature-input" type="date" min={goal?.dueDate && goal.dueDate < todayKey ? goal.dueDate : todayKey} value={dueDate} onChange={(event) => setDueDate(event.target.value)} data-testid="input-goal-due-date" /></label>
           {error && <p className="feature-error" role="alert" data-testid="error-goal-form">{error}</p>}
           <div className="dialog-actions"><button type="button" className="feature-button" onClick={onClose} data-testid="button-cancel-goal">Để sau</button><button className="feature-button feature-button-primary" type="submit" data-testid="button-save-goal">Lưu mục tiêu</button></div>
