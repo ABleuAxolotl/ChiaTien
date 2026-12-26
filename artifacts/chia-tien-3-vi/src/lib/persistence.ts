@@ -24,6 +24,7 @@ export interface HistoryEntry {
   id: string;
   kind: 'split' | 'withdrawal';
   timestamp: string;
+  reason?: string;
   total: number;
   counts: CashCounts;
   wallets?: WalletResult[];
@@ -159,6 +160,7 @@ function normalizeHistory(value: unknown, now = new Date()): HistoryEntry[] {
         ? Math.max(0, Math.floor(total))
         : totalCounts(counts),
       counts,
+      ...(typeof entry.reason === 'string' && entry.reason ? { reason: entry.reason } : {}),
       ...(wallets ? { wallets } : {}),
     };
   });

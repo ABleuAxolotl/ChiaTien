@@ -534,7 +534,7 @@
 .allocation-notes > svg { flex:none; margin-top:1px; color:#59836c; }
 .allocation-notes p { margin:0; }
 .allocation-notes p + p { margin-top:3px; }
-.toast-note { position:fixed; z-index:60; bottom:24px; left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px); padding:12px 17px; border-radius:13px; color:hsl(var(--card)); background:hsl(var(--foreground)); box-shadow:0 8px 30px #18312735; font-size:13px; text-align:center; animation:rise-in .2s ease-out; }
+.toast-note { position:fixed; z-index:60; bottom:24px; left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px); padding:12px 17px; border-radius:13px; color:hsl(var(--card)); background:hsl(var(--foreground)); box-shadow:0 8px 30px #18312735; font-size:13px; text-align:center; animation:fade-in .2s ease-out; }
 @keyframes rise-in { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:translateY(0) } }
 @keyframes fade-in { from { opacity:0 } to { opacity:1 } }
 @media (prefers-color-scheme:dark) {

@@ -29,7 +29,7 @@ export function SavingsGoalDialog({ open, goal, onSave, onClose }: SavingsGoalDi
     const parsedAmount = Number(amount);
     if (!name.trim()) { setError('Hãy nhập tên mục tiêu.'); return; }
     if (!Number.isFinite(parsedAmount) || Math.floor(parsedAmount) <= 0) { setError('Số tiền mục tiêu phải lớn hơn 0.'); return; }
-    if (dueDate && dueDate < todayKey) { setError('Ngày cần đạt không thể ở trong quá khứ.'); return; }
+    if (dueDate && dueDate < todayKey && dueDate !== goal?.dueDate) { setError('Ngày cần đạt không thể ở trong quá khứ.'); return; }
     onSave({ name: name.trim(), amount: Math.floor(parsedAmount), dueDate: dueDate || null });
   };
   return (
@@ -39,7 +39,7 @@ export function SavingsGoalDialog({ open, goal, onSave, onClose }: SavingsGoalDi
         <form onSubmit={submit} className="goal-form">
           <label className="feature-label">Tên mục tiêu<input className="feature-input" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} autoFocus data-testid="input-goal-name" /></label>
           <label className="feature-label">Số tiền cần có (đồng)<input className="feature-input" type="number" min="1" step="1" inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} data-testid="input-goal-amount" /></label>
-          <label className="feature-label">Ngày mong muốn đạt được <span className="feature-muted" style={{ fontWeight: 400 }}>(không bắt buộc)</span><input className="feature-input" type="date" min={todayKey} value={dueDate} onChange={(event) => setDueDate(event.target.value)} data-testid="input-goal-due-date" /></label>
+          <label className="feature-label">Ngày mong muốn đạt được <span className="feature-muted" style={{ fontWeight: 400 }}>(không bắt buộc)</span><input className="feature-input" type="date" min={goal?.dueDate && goal.dueDate < todayKey ? goal.dueDate : todayKey} value={dueDate} onChange={(event) => setDueDate(event.target.value)} data-testid="input-goal-due-date" /></label>
           {error && <p className="feature-error" role="alert" data-testid="error-goal-form">{error}</p>}
           <div className="dialog-actions"><button type="button" className="feature-button" onClick={onClose} data-testid="button-cancel-goal">Để sau</button><button className="feature-button feature-button-primary" type="submit" data-testid="button-save-goal">Lưu mục tiêu</button></div>
         </form>

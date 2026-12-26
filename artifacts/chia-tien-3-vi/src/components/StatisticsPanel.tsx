@@ -43,12 +43,13 @@ export function StatisticsPanel({ history, currentBalance, goal, limits }: Stati
               <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 5" vertical={false} />
               <XAxis dataKey="label" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 13 }} axisLine={{ stroke: 'hsl(var(--border))' }} tickLine={false} />
               <YAxis domain={[0, yMax]} tickFormatter={(value) => formatAxisMoney(Number(value))} width={58} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 13 }} axisLine={false} tickLine={false} />
-              <Tooltip content={({ active, payload }) => active && payload?.length ? <div className="chart-tooltip"><strong>{localDateTime(payload[0].payload.timestamp)}</strong><div>{payload[0].payload.kind === 'split' ? 'Đã thêm vào tiết kiệm' : 'Đã rút khỏi heo đất'}: {fullMoney(payload[0].payload.amount)}</div><div>Số dư sau giao dịch: {fullMoney(payload[0].payload.balance)}</div></div> : null} />
+              <Tooltip content={({ active, payload }) => active && payload?.length ? <div className="chart-tooltip"><strong>{localDateTime(payload[0].payload.timestamp)}</strong><div>{payload[0].payload.kind === 'split' ? 'Đã thêm vào tiết kiệm' : 'Đã rút khỏi heo đất'}: {fullMoney(payload[0].payload.amount)}</div>{payload[0].payload.reason && <div>Lý do: {payload[0].payload.reason}</div>}<div>Số dư sau giao dịch: {fullMoney(payload[0].payload.balance)}</div></div> : null} />
               {goal && <ReferenceLine y={goal.amount} stroke="#bf922b" strokeDasharray="6 5" label={{ value: goal.name, fill: '#8b6a1d', fontSize: 13, position: 'insideTopRight' }} />}
               <Line type="monotone" dataKey="balance" stroke="#438764" strokeWidth={3} dot={{ r: 4, fill: '#438764', stroke: 'hsl(var(--card))', strokeWidth: 2 }} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
         </div></div>}
+        {savings.filter((point) => point.kind === 'withdrawal' && point.reason).map((point) => <p className="feature-small feature-muted" key={point.id}>Rút {point.label}: {fullMoney(point.amount)} · {point.reason}</p>)}
       </article>
       <article className="chart-card" aria-label="Biểu đồ các ví nhu cầu và chi tiêu">
         <h3>Nhu cầu và chi tiêu mỗi lần chia</h3>

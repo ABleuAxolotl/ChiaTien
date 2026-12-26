@@ -13,6 +13,7 @@ export interface SavingsPoint extends TimedPoint {
   balance: number;
   kind: HistoryEntry['kind'];
   amount: number;
+  reason?: string;
 }
 
 export interface SplitPoint extends TimedPoint {
@@ -120,6 +121,7 @@ export function buildSavingsTimeline(
       balance,
       kind: entry.kind,
       amount,
+      reason: entry.reason,
     });
     balance += entry.kind === 'withdrawal' ? amount : -amount;
   });

@@ -34,6 +34,7 @@ import {
   type HistoryEntry,
   type SavingsGoal,
 } from '@/lib/persistence';
+import type { CloudSession } from '@/lib/cloud';
 import {
   formatCalendarDay,
   localDateKey,
@@ -124,8 +125,10 @@ function savingsFromSplit(entry: HistoryEntry): CashCounts {
   )!.counts;
 }
 
-function AppScreen() {
-  const [saved, setSaved] = useState<AppData>(() => readAppData());
+function AppScreen({ cloud }: { cloud?: CloudSession }) {
+  const [saved, setSaved] = useState<AppData>(() => cloud?.initial ?? readAppData());
+  const [splitReason, setSplitReason] = useState('');
+  const [withdrawReason, setWithdrawReason] = useState('');
   const [distribution, setDistribution] = useState<Distribution | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [withdrawCounts, setWithdrawCounts] =
@@ -162,12 +165,25 @@ function AppScreen() {
   );
 
   useEffect(() => {
+    if (cloud) {
+      cloud.save(saved).catch(() => setNotice('Chưa đồng bộ được. Kiểm tra mạng rồi thử lại.'));
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
     } catch {
       setNotice('Không thể lưu dữ liệu trên thiết bị này.');
     }
-  }, [saved]);
+  }, [saved, cloud]);
+
+  useEffect(
+    () =>
+      cloud?.subscribe((remote) => {
+        setSaved(remote);
+        setDistribution(null);
+      }),
+    [cloud],
+  );
 
   useEffect(() => {
     if (!notice) return;
@@ -221,6 +237,7 @@ function AppScreen() {
     const entry: HistoryEntry = {
       id: makeId('split'),
       kind: 'split',
+      reason: splitReason.trim() || undefined,
       timestamp: new Date().toISOString(),
       total: distribution.total,
       counts: { ...counts },
@@ -238,12 +255,14 @@ function AppScreen() {
         currentCounts: emptyCashCounts(),
       };
     });
+    setSplitReason('');
     setDistribution(null);
     setNotice('Đã lưu lần chia. Tiền Tiết kiệm đã được thêm vào heo đất.');
   };
 
   const openWithdraw = () => {
     setWithdrawCounts(emptyCashCounts());
+    setWithdrawReason('');
     setDialog('withdraw');
   };
 
@@ -252,6 +271,7 @@ function AppScreen() {
     const entry: HistoryEntry = {
       id: makeId('withdraw'),
       kind: 'withdrawal',
+      reason: withdrawReason.trim() || undefined,
       timestamp: new Date().toISOString(),
       total: withdrawTotal,
       counts: { ...withdrawCounts },
@@ -633,6 +653,10 @@ function AppScreen() {
                 </div>
               </div>
             )}
+            <label className="feature-label">
+                Lý do (không bắt buộc)
+                <input className="feature-input" maxLength={100} value={splitReason} placeholder="Ví dụ: lương tháng 12" onChange={(event) => setSplitReason(event.target.value)} />
+              </label>
             <div className="save-row">
               <button
                 className="button button-primary"
@@ -756,6 +780,7 @@ function AppScreen() {
                         )
                         .join(' · ')}
                     </div>
+                    {entry.reason && <div className="history-sub">Lý do: {entry.reason}</div>}
                     {entry.kind === 'split' && entry.wallets && (
                       <div className="history-action">
                         {entry.wallets.map((wallet) => (
@@ -807,7 +832,8 @@ function AppScreen() {
 
         <p className="footnote">
           <ShieldCheck size={13} aria-hidden="true" />
-          <span>Dữ liệu được lưu riêng trên thiết bị này.</span>
+          <span>{cloud ? `Đang đồng bộ với ${cloud.email}.` : 'Dữ liệu được lưu riêng trên thiết bị này.'}</span>
+          {cloud && <button className="button button-quiet" onClick={cloud.signOut}>Đăng xuất</button>}
         </p>
       </div>
 
@@ -880,7 +906,9 @@ function AppScreen() {
                     min={0}
                     max={saved.piggyBank[denomination]}
                     step={1}
-                    value={withdrawCounts[denomination]}
+                    value={withdrawCounts[denomination] || ''}
+                    placeholder="0"
+                    inputMode="numeric"
                     aria-label={`Số tờ ${formatMoney(denomination)} muốn rút`}
                     data-testid={`input-withdraw-${denomination}`}
                     onChange={(event) => {
@@ -900,6 +928,10 @@ function AppScreen() {
                 </label>
               ))}
             </div>
+            <label className="feature-label">
+                Lý do (không bắt buộc)
+                <input className="feature-input" maxLength={100} value={withdrawReason} placeholder="Ví dụ: đóng tiền điện" onChange={(event) => setWithdrawReason(event.target.value)} />
+              </label>
             <div className="dialog-total">
               <span>Tổng tiền rút</span>
               <strong data-testid="text-withdraw-total">

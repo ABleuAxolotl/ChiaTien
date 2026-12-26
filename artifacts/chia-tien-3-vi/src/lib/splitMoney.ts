@@ -109,66 +109,28 @@ function chooseSavings(
   target: number,
   needsTarget: number,
 ): { savings: CashCounts; needs: CashCounts } {
-  const maxSavings = allocateHighBills(available, target);
-  const savingsUnits = maxSavings.total / UNIT;
-  let bestSavings = maxSavings.counts;
-  let bestNeeds = allocateHighBills(
-    subtractCounts(available, bestSavings),
-    needsTarget,
-  ).counts;
-  let bestNeedsTotal = totalFor(bestNeeds);
+  // Xét mọi tổ hợp: Tiết kiệm sát mục tiêu nhất (không vượt), rồi đến Nhu cầu, rồi ít tờ.
+  const units = Math.floor(Math.max(0, target) / UNIT);
+  let bestSavings = emptyCashCounts();
+  let bestNeeds = allocateHighBills(available, needsTarget).counts;
 
-  const maxFiveHundred = Math.min(
-    available[500_000],
-    Math.floor(savingsUnits / 10),
-  );
-
-  for (let fiveHundred = 0; fiveHundred <= maxFiveHundred; fiveHundred += 1) {
-    const unitsAfterFiveHundred = savingsUnits - fiveHundred * 10;
-    const maxTwoHundred = Math.min(
-      available[200_000],
-      Math.floor(unitsAfterFiveHundred / 4),
-    );
-
-    for (let twoHundred = 0; twoHundred <= maxTwoHundred; twoHundred += 1) {
-      const remainingUnits = unitsAfterFiveHundred - twoHundred * 4;
-      const minOneHundred = Math.max(
-        0,
-        Math.ceil((remainingUnits - available[50_000]) / 2),
-      );
-      const maxOneHundred = Math.min(
-        available[100_000],
-        Math.floor(remainingUnits / 2),
-      );
-
-      for (
-        let oneHundred = minOneHundred;
-        oneHundred <= maxOneHundred;
-        oneHundred += 1
-      ) {
-        const fifty = remainingUnits - oneHundred * 2;
-        if (fifty < 0 || fifty > available[50_000]) continue;
-
+  for (let a = 0; a <= Math.min(available[500_000], Math.floor(units / 10)); a += 1) {
+    for (let b = 0; b <= Math.min(available[200_000], Math.floor((units - a * 10) / 4)); b += 1) {
+      for (let c = 0; c <= Math.min(available[100_000], Math.floor((units - a * 10 - b * 4) / 2)); c += 1) {
         const savings = emptyCashCounts();
-        savings[500_000] = fiveHundred;
-        savings[200_000] = twoHundred;
-        savings[100_000] = oneHundred;
-        savings[50_000] = fifty;
+        savings[500_000] = a;
+        savings[200_000] = b;
+        savings[100_000] = c;
+        savings[50_000] = Math.min(available[50_000], units - a * 10 - b * 4 - c * 2);
+        const total = totalFor(savings);
+        const bestTotal = totalFor(bestSavings);
+        if (total < bestTotal) continue;
 
-        const needs = allocateHighBills(
-          subtractCounts(available, savings),
-          needsTarget,
-        ).counts;
-        const needsTotal = totalFor(needs);
-
-        if (
-          needsTotal > bestNeedsTotal ||
-          (needsTotal === bestNeedsTotal &&
-            compareSavingsCounts(savings, bestSavings) > 0)
-        ) {
+        const needs = allocateHighBills(subtractCounts(available, savings), needsTarget).counts;
+        const gain = totalFor(needs) - totalFor(bestNeeds);
+        if (total > bestTotal || gain > 0 || (gain === 0 && compareSavingsCounts(savings, bestSavings) > 0)) {
           bestSavings = savings;
           bestNeeds = needs;
-          bestNeedsTotal = needsTotal;
         }
       }
     }
@@ -525,6 +487,14 @@ export function splitCash(
   pool = savingsTop.pool;
   const needsTop = topUpWallet(chosen.needs, pool, targets.needs);
   pool = needsTop.pool;
+
+  // Nhu cầu còn thiếu thì bù bằng tờ 20k, 10k (không vượt mục tiêu).
+  for (const denomination of [20_000, 10_000] as const) {
+    const gap = Math.max(0, targets.needs - totalFor(needsTop.wallet));
+    const count = Math.min(pool[denomination], Math.floor(gap / denomination));
+    needsTop.wallet = { ...needsTop.wallet, [denomination]: needsTop.wallet[denomination] + count };
+    pool = { ...pool, [denomination]: pool[denomination] - count };
+  }
 
   const beforeLimits: Allocation = {
     savings: savingsTop.wallet,
