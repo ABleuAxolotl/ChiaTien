@@ -645,16 +645,12 @@
 .dark .limit-warning { border-color:#806729; background:#39311d; color:#f1d98a; }
 @media (max-width:700px) {
   .feature-card { padding:17px; }
-  .feature-small,.feature-muted,.feature-label,.feature-input,.feature-button,.range-toggle button,.history-filter button,.calendar-day,.calendar-weekday,.calendar-legend { font-size:max(13px,1em); }
   .feature-button { min-height:44px; }
   .button,.feature-button,button { min-height:44px; }
   .stepper button { width:44px; min-width:44px; height:44px; }
   .icon-button { width:44px; min-width:44px; height:44px; }
   .selected-day-chip button { width:44px; min-width:44px; height:44px; }
   .stepper input,.withdraw-row input { min-height:44px; }
-  :where(p,small,span,label,button,input,.eyebrow,.date-chip,.denom-chip,.history-sub,.history-action,.wallet-target,.wallet-percent,.wallet-notes span,.wallet-explainer,.available,.footnote,.allocation-notes,.history-empty) { font-size:max(13px,1em); }
-  .denom-title small,.brand-caption,.denom-chip,.history-sub,.history-action,.history-total,.wallet-target,.wallet-percent,.wallet-notes span,.wallet-explainer,.available,.footnote,.allocation-notes,.eyebrow,.date-chip,.wallet-tag { font-size:max(13px,1em); }
-  .wallet-title,.piggy-overline,.section-heading p,.dialog-head p,.withdraw-row { font-size:max(13px,1em); }
   .limits-grid { grid-template-columns:1fr; }
   .statistics-toolbar { align-items:flex-start; }
   .chart-inner { height:240px; }
@@ -662,4 +658,37 @@
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
+
+/* Bố cục gọn cho điện thoại */
+@media (max-width:700px) {
+  .page-wrap { width:calc(100% - 24px); padding:14px 0 36px; }
+  .topbar { margin-bottom:16px; gap:10px; }
+  .brand-mark { width:36px; height:36px; flex:none; border-radius:12px; }
+  .brand-name { font-size:17px; }
+  .brand-caption { font-size:11px; }
+  .date-chip { font-size:11px; padding:6px 10px; max-width:42%; text-align:center; }
+  .eyebrow { font-size:10px; letter-spacing:1.1px; }
+  .piggy { padding:14px; margin-bottom:12px; gap:10px; }
+  .piggy .button { white-space:nowrap; flex:none; }
+  .piggy-balance { font-size:26px; margin-top:4px; }
+  .denom-chip { font-size:11px; }
+  .feature-card { padding:14px; margin-bottom:12px; }
+  .input-panel,.history { padding:12px; }
+  .section-heading { margin-bottom:10px; }
+  .section-heading h2,.feature-heading h2,.feature-heading h3 { font-size:17px; }
+  .section-heading p,.feature-small { font-size:12px; }
+  .section-heading .button { white-space:nowrap; flex:none; }
+  .denom-grid { gap:8px; }
+  .denom-cell { padding:8px; border-radius:13px; }
+  .denom-title { margin-bottom:6px; }
+}
+@media (max-width:700px) {
+  .intro { margin-bottom:14px; }
+  .intro h1 { font-size:23px; margin:4px 0; }
+  .intro p { font-size:13px; }
+  .input-panel { margin-top:12px; }
+}
+@media (prefers-color-scheme:dark) {
+  :root:not(.light) .piggy { background:linear-gradient(112deg,hsl(var(--card)),#24433a); }
 }
