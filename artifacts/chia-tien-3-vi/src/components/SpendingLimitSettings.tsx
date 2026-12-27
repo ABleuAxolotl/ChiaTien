@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { onlyDigits, withDots } from '@/lib/digits';
 import { DENOMINATIONS, WALLET_IDS, emptySpendingLimits, formatDenomination, type SpendingLimits, type WalletId } from '@/lib/splitMoney';
 
 const INFO: Record<WalletId, { name: string; color: string }> = {
@@ -10,6 +11,7 @@ const INFO: Record<WalletId, { name: string; color: string }> = {
 export function SpendingLimitSettings({ limits, onChange }: { limits: SpendingLimits; onChange: (limits: SpendingLimits) => void }) {
   const bar = useRef<HTMLDivElement>(null);
   const { savings, needs } = limits.ratios;
+  const [detail, setDetail] = useState(false);
   const marks = [savings, savings + needs];
 
   const move = (index: number, value: number) => {
@@ -25,6 +27,9 @@ export function SpendingLimitSettings({ limits, onChange }: { limits: SpendingLi
     const next = list.includes(bill) ? list.filter((d) => d !== bill) : DENOMINATIONS.filter((d) => d === bill || list.includes(d));
     onChange({ ...limits, accept: { ...limits.accept, [id]: next } });
   };
+
+  const setBound = (id: WalletId, patch: Partial<SpendingLimits['bounds'][WalletId]>) =>
+    onChange({ ...limits, bounds: { ...limits.bounds, [id]: { ...limits.bounds[id], ...patch } } });
 
   return <div className="feature-card" data-testid="panel-split-settings">
     <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontWeight: 700 }}>
@@ -50,6 +55,23 @@ export function SpendingLimitSettings({ limits, onChange }: { limits: SpendingLi
         />)}
       </div>
     </div>
+
+    <button type="button" className="button" aria-expanded={detail} onClick={() => setDetail(!detail)}>{detail ? 'Ẩn chi tiết' : 'Chi tiết'}</button>
+    {detail && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 10 }}>
+      {WALLET_IDS.map((id) => <fieldset key={id} style={{ border: '1px solid hsl(var(--border))', borderRadius: 12, padding: 12, minWidth: 0 }}>
+        <legend style={{ color: INFO[id].color, fontWeight: 700 }}>{INFO[id].name}</legend>
+        {(['min', 'max'] as const).map((key) => <label key={key} style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>
+          {key === 'min' ? 'Tối thiểu' : 'Tối đa'} mỗi lần chia (đồng)
+          <input type="text" inputMode="numeric" placeholder="Không giới hạn" value={withDots(String(limits.bounds[id][key] ?? ''))}
+            onChange={(e) => setBound(id, { [key]: Number(onlyDigits(e.target.value)) || null, on: true })}
+            style={{ display: 'block', width: '100%', marginTop: 4, padding: '10px 12px', borderRadius: 10, border: '1px solid hsl(var(--border))', background: 'transparent', color: 'inherit', fontSize: 16 }} />
+        </label>)}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+          <input type="checkbox" checked={limits.bounds[id].on} onChange={(e) => setBound(id, { on: e.target.checked })} style={{ accentColor: INFO[id].color }} />
+          Bật giới hạn nhận tiền
+        </label>
+      </fieldset>)}
+    </div>}
 
     <h3 style={{ margin: '8px 0' }}>Tờ tiền có thể nhận</h3>
     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'center' }}>
