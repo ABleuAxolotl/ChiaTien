@@ -195,6 +195,13 @@ function normalizeSpendingLimits(value: unknown): SpendingLimits {
       if (Array.isArray(list)) result.accept[id] = emptySpendingLimits().accept.spending.filter((d) => list.includes(d));
     }
   }
+  if (isRecord(value.bounds)) {
+    const amount = (n: unknown) => (typeof n === 'number' && n > 0 ? Math.floor(n) : null);
+    for (const id of ['savings', 'needs', 'spending'] as const) {
+      const bound = value.bounds[id];
+      if (isRecord(bound)) result.bounds[id] = { on: bound.on === true, min: amount(bound.min), max: amount(bound.max) };
+    }
+  }
   return result;
 }
 
