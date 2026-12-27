@@ -685,7 +685,7 @@ function AppScreen({ cloud }: { cloud?: CloudSession }) {
 
         <details className="settings-details">
           <summary data-testid="summary-spending-settings">
-            <span>Cài đặt hạn mức</span>
+            <span>Điều chỉnh tỉ lệ chia tiền</span>
           </summary>
           <SpendingLimitSettings
             limits={saved.spendingLimits}
@@ -1039,7 +1039,7 @@ function AppScreen({ cloud }: { cloud?: CloudSession }) {
                   {dialog === 'undo'
                     ? 'Giao dịch sẽ bị gỡ khỏi lịch sử và số dư heo đất được đưa về trước giao dịch đó.'
                     : dialog === 'restore'
-                      ? 'Dữ liệu hiện tại gồm heo đất, lịch sử, mục tiêu và hạn mức sẽ được thay bằng dữ liệu trong tệp.'
+                      ? 'Dữ liệu hiện tại gồm heo đất, lịch sử, mục tiêu và tỉ lệ chia sẽ được thay bằng dữ liệu trong tệp.'
                       : 'Tên mục tiêu, số tiền và ngày hạn sẽ bị xóa. Heo đất không thay đổi.'}
                 </p>
               </div>

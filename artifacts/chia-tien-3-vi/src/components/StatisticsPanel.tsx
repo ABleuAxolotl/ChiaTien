@@ -25,7 +25,7 @@ function DateTick({ x, y, payload }: any) {
 
 const barLabel = (value: number) => (value > 0 ? formatAxisMoney(value) : '');
 
-export function StatisticsPanel({ history, currentBalance, goal, limits }: StatisticsPanelProps) {
+export function StatisticsPanel({ history, currentBalance, goal }: StatisticsPanelProps) {
   const [range, setRange] = useState<StatisticsRange>('30');
   const filteredHistory = useMemo(() => filterHistoryByRange(history, range), [history, range]);
   const matchingIds = useMemo(() => new Set(filteredHistory.map((entry) => entry.id)), [filteredHistory]);
@@ -33,14 +33,7 @@ export function StatisticsPanel({ history, currentBalance, goal, limits }: Stati
   const splits = useMemo(() => buildSplitTimeline(filteredHistory), [filteredHistory]);
   const hasData = filteredHistory.length > 0;
   const yMax = Math.max(goal?.amount ?? 0, ...savings.map((point) => point.balance), 1);
-  const splitYMax = Math.max(
-    limits.needs.max ?? 0,
-    limits.needs.min ?? 0,
-    limits.spending.max ?? 0,
-    limits.spending.min ?? 0,
-    ...splits.map((point) => Math.max(point.needs, point.spending)),
-    1,
-  );
+  const splitYMax = Math.max(...splits.map((point) => Math.max(point.needs, point.spending)), 1);
   const rangeOptions: Array<{ value: StatisticsRange; label: string }> = [{ value: '7', label: '7 ngày' }, { value: '30', label: '30 ngày' }, { value: 'all', label: 'Tất cả' }];
   return <section className="feature-card" aria-labelledby="statistics-heading" data-testid="panel-statistics">
     <div className="feature-heading"><div><div className="eyebrow">Nhìn lại dòng tiền</div><h2 id="statistics-heading">Thống kê</h2><p className="feature-muted feature-small">Theo dõi số dư và từng lần chia.</p></div></div>
@@ -82,10 +75,6 @@ export function StatisticsPanel({ history, currentBalance, goal, limits }: Stati
               <YAxis domain={[0, splitYMax]} tickFormatter={(value) => formatAxisMoney(Number(value))} width={58} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 13 }} axisLine={false} tickLine={false} />
               <Tooltip content={({ active, payload }) => active && payload?.length ? <div className="chart-tooltip"><strong>{localDateTime(payload[0].payload.timestamp)}</strong>{payload.map((item) => <div key={String(item.dataKey)}>{item.name}: {fullMoney(Number(item.value))}</div>)}</div> : null} />
               <Legend />
-              {limits.needs.max !== null && <ReferenceLine y={limits.needs.max} stroke="#527f9d" strokeDasharray="6 5" label={{ value: 'Tối đa Nhu cầu', fill: '#527f9d', fontSize: 13 }} />}
-              {limits.needs.min !== null && <ReferenceLine y={limits.needs.min} stroke="#527f9d" strokeDasharray="2 5" label={{ value: 'Tối thiểu Nhu cầu', fill: '#527f9d', fontSize: 13 }} />}
-              {limits.spending.max !== null && <ReferenceLine y={limits.spending.max} stroke="#d28b3e" strokeDasharray="6 5" label={{ value: 'Tối đa Chi tiêu', fill: '#d28b3e', fontSize: 13 }} />}
-              {limits.spending.min !== null && <ReferenceLine y={limits.spending.min} stroke="#d28b3e" strokeDasharray="2 5" label={{ value: 'Tối thiểu Chi tiêu', fill: '#d28b3e', fontSize: 13 }} />}
               <Bar dataKey="needs" name="Nhu cầu" fill="#527f9d" radius={[5, 5, 0, 0]} isAnimationActive={false}><LabelList dataKey="needs" position="inside" formatter={barLabel} fill="#fff" fontSize={13} fontWeight={700} /></Bar>
               <Bar dataKey="spending" name="Chi tiêu" fill="#d28b3e" radius={[5, 5, 0, 0]} isAnimationActive={false}><LabelList dataKey="spending" position="inside" formatter={barLabel} fill="#fff" fontSize={13} fontWeight={700} /></Bar>
             </BarChart>
