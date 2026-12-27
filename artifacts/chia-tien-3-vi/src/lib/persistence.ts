@@ -5,11 +5,10 @@ import {
   type CashCounts,
   type SpendingLimits,
   type WalletId,
-  type WalletLimit,
   type WalletResult,
 } from '@/lib/splitMoney';
 
-export type { SpendingLimits, WalletLimit };
+export type { SpendingLimits };
 
 export const STORAGE_KEY = 'chia-tien-3-vi-state-v1';
 export const BACKUP_VERSION = 1;
@@ -180,28 +179,23 @@ function normalizeSavingsGoal(value: unknown): SavingsGoal | null {
   return { name, amount: Math.floor(amount), dueDate };
 }
 
-function normalizeLimitAmount(amount: unknown): number | null {
-  const parsed = Number(amount);
-  return Number.isFinite(parsed) && Math.floor(parsed) > 0
-    ? Math.floor(parsed)
-    : null;
-}
-
-function normalizeWalletLimit(value: unknown): WalletLimit {
-  // Dữ liệu cũ chỉ lưu một con số (mức tối đa dùng để cảnh báo).
-  if (!isRecord(value)) return { min: null, max: normalizeLimitAmount(value) };
-  return {
-    min: normalizeLimitAmount(value.min),
-    max: normalizeLimitAmount(value.max),
-  };
-}
-
 function normalizeSpendingLimits(value: unknown): SpendingLimits {
-  const source = isRecord(value) ? value : {};
-  return {
-    needs: normalizeWalletLimit(source.needs),
-    spending: normalizeWalletLimit(source.spending),
-  };
+  const result = emptySpendingLimits();
+  if (!isRecord(value)) return result;
+  const { ratios, accept } = value;
+  if (isRecord(ratios)) {
+    const [a, b, c] = [ratios.savings, ratios.needs, ratios.spending].map(Number);
+    if ([a, b, c].every((n) => Number.isFinite(n) && n! >= 0) && a! + b! + c! === 100) {
+      result.ratios = { savings: a!, needs: b!, spending: c! };
+    }
+  }
+  if (isRecord(accept)) {
+    for (const id of ['savings', 'needs', 'spending'] as const) {
+      const list = accept[id];
+      if (Array.isArray(list)) result.accept[id] = emptySpendingLimits().accept.spending.filter((d) => list.includes(d));
+    }
+  }
+  return result;
 }
 
 export function normalizeAppData(value: unknown, now = new Date()): AppData {
